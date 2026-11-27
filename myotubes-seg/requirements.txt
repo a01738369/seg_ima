@@ -9,3 +9,4 @@ seaborn
 tqdm
 ipykernel
 ipywidgets
+ultralytics>=8.3

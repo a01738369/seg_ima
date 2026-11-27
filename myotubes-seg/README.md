@@ -80,6 +80,20 @@ Ver `notebooks/02_pipeline_y_linea_base.ipynb`. Las métricas se calculan a nive
 
 La escala del score y el umbral de binarización se eligen **solo con train**.
 
+## Evaluación píxel comparable de YOLO
+
+Para comparar YOLO-seg con el clasificador de píxeles usando Dice, IoU, precisión y recall, ejecuta:
+
+```bash
+python scripts/evaluate_yolo_pixels.py \
+  --raw data/raw/vt \
+  --splits data/processed/splits \
+  --weights runs/yolo/training/segment_finetune/weights/best.pt \
+  --output reports/yolo_finetune_pixel_metrics
+```
+
+El script usa el mismo ground truth PNG, la escala `eval_scale: 0.25`, las imágenes de validación y las funciones de métricas píxel del proyecto. El umbral se selecciona únicamente con train mediante F1 ponderado por prevalencia y los resultados finales se escriben en CSV. Exporta también una matriz de confusión, métricas por clase y métricas por imagen.
+
 ## Reproducibilidad
 
 Semilla fija (`config.json`). Las particiones quedan guardadas en `data/processed/splits/*.csv`, así

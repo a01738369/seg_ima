@@ -280,6 +280,6 @@ El HGB obtiene 0.2832 de Dice y 0.1650 de IoU a nivel píxel. YOLO no registra e
 
 La comparación indica que el enfoque clásico es una línea base útil y económica. Produce métricas por píxel claras, pero su recall permanece bajo y no aprovecha patrones espaciales ni contextuales complejos. YOLO ofrece mejores precisión y recall de máscara y su fine-tune supera a la variante con capas congeladas.
 
-Se recomienda continuar con deep learning como dirección principal. Esta decisión debe mantenerse provisional hasta calcular para YOLO el Dice píxel, el IoU píxel y otras métricas por imagen con el mismo conjunto de validación y umbrales del HGB. También conviene evaluar el conjunto de prueba antes de descartar el enfoque clásico. HGB puede conservarse como referencia y como posible modelo de apoyo o validación rápida.
+Se recomienda continuar con deep learning como dirección principal. La decisión debe respaldarse con una ejecución posterior del evaluador píxel para obtener Dice, IoU, precisión y recall YOLO sobre exactamente las mismas imágenes y a la misma escala que el HGB. El evaluador mantiene el umbral calibrado únicamente con train y utiliza las máscaras PNG como referencia. HGB puede conservarse como referencia y como posible modelo de apoyo o validación rápida.
 
 \end{document}
