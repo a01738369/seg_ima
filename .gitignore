@@ -1,0 +1,66 @@
+# ---------- Datos crudos / procesados ----------
+/data/raw/
+/data/processed/
+/runs/yolo/dataset_segment/
+
+# ---------- Entrenamientos y pesos de modelos ----------
+/runs/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+wandb/
+lightning_logs/
+tensorboard/
+
+# ---------- Python ----------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------- Jupyter ----------
+.ipynb_checkpoints/
+notebooks/eda_outputs/
+
+# ---------- LaTeX (auxiliares) ----------
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.log
+
+# ---------- Secretos ----------
+.env
+.env.*
+*.key
+
+# ---------- SO e IDE ----------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ---------- Empaquetados y temporales ----------
+*.zip
+*.tar
+*.gz
+*.tmp
+*.bak

@@ -1,0 +1,15 @@
+numpy
+pandas
+scipy
+opencv-python
+scikit-image
+scikit-learn
+matplotlib
+seaborn
+tqdm
+ipykernel
+ipywidgets
+ultralytics>=8.3
+torch
+torchvision
+segmentation-models-pytorch
