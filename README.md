@@ -31,6 +31,18 @@ Ningún modelo alcanza un desempeño alto, y la calidad de las etiquetas es el f
 coste computacional y porque su mapa de probabilidad permite elegir el umbral según cuánto se
 quiera proponer.
 
+### Evaluación final en test (29 imágenes, una sola vez)
+
+| Modelo | PR-AUC | ROC-AUC | Dice | Precisión | Recall |
+|---|---|---|---|---|---|
+| HGB (umbral de entrenamiento) | 0.115 | 0.864 | 0.188 | 0.158 | 0.232 |
+| U-Net (umbral 0.5) | 0.423 | 0.982 | 0.414 | 0.282 | 0.780 |
+| U-Net (umbral F1 de validación) | 0.423 | 0.982 | 0.466 | 0.375 | 0.618 |
+| YOLO11-seg *fine-tune* (confianza F1 de validación) | 0.427 | 0.957 | 0.458 | 0.336 | 0.720 |
+
+Todos los modelos bajan respecto a validación; U-Net y YOLO quedan empatados y el HGB muy por debajo.
+Detalle en `reports/test_eval/`.
+
 ## Estructura
 
 ```

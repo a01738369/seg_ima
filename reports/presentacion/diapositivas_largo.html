@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Segmentación de miotubos</title>
+<style>
+:root{--m:#570102;--p:#300154;--mt:#f3e7e7;--pt:#ece4f2;--tx:#25181f;--mu:#6c5e68;--ln:#d9ced6}
+@page{size:1280px 720px;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1d1022;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--tx)}
+.slide{width:1280px;height:720px;background:#fff;position:relative;overflow:hidden;padding:48px 64px 56px;display:none}
+.slide.on{display:block}
+h1,h2{margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:38px;color:var(--m);line-height:1.15;padding-bottom:14px;border-bottom:3px solid var(--p);margin-bottom:26px}
+p,li{font-size:27px;line-height:1.38;margin:0 0 14px}
+ul{margin:0;padding-left:30px}
+li{margin-bottom:12px}
+.mu{color:var(--mu)}
+.foot{position:absolute;left:64px;right:64px;bottom:20px;display:flex;justify-content:space-between;font-size:15px;color:var(--mu)}
+.cols{display:flex;gap:40px;align-items:center}
+.cols>*{flex:1}
+.fig{text-align:center}
+.fig img{max-width:100%;border:1px solid var(--ln)}
+.fig .cap{font-size:17px;color:var(--mu);margin-top:8px}
+.big{font-size:84px;font-weight:700;color:var(--m);line-height:1}
+.big.p{color:var(--p)}
+.lab{font-size:21px;color:var(--mu);margin-top:6px}
+.stats{display:flex;gap:56px;margin-top:40px}
+.stats>div{flex:1;border-left:4px solid var(--p);padding-left:20px}
+table{border-collapse:collapse;font-size:24px;width:100%}
+th{background:var(--p);color:#fff;font-weight:600;text-align:right;padding:10px 14px}
+td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--ln)}
+th:first-child,td:first-child{text-align:left}
+tr.hl td{background:var(--mt);font-weight:600}
+.dark{background:var(--p);color:#fff;padding:0}
+.dark.m{background:var(--m)}
+.dark .in{position:absolute;left:96px;top:50%;transform:translateY(-50%);right:96px}
+.dark h1{font-size:64px;line-height:1.1}
+.dark .k{font-size:22px;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:18px}
+.dark p{font-size:28px;opacity:.9}
+.dark .foot{color:#fff;opacity:.55}
+.bar{position:absolute;left:0;top:0;bottom:0;width:22px;background:var(--m)}
+.dark.m .bar{background:var(--p)}
+.tag{display:inline-block;font-size:19px;background:var(--pt);color:var(--p);border-radius:4px;padding:3px 10px;margin-right:8px}
+.quote{border-left:6px solid var(--m);padding-left:28px;font-size:34px;line-height:1.35;color:var(--p)}
+.small{font-size:21px}
+.inl{display:flex;gap:36px;list-style:none;padding:0}.inl li{flex:1;font-size:25px;margin:0}
+.body{height:calc(100% - 96px);display:flex;flex-direction:column;justify-content:center}
+.body>.cols{width:100%}
+</style></head><body>
+
+<!-- 1 -->
+<section class="slide dark"><div class="bar"></div><div class="in">
+<div class="k">Reto 2 · Segmentación de imágenes</div>
+<h1>Segmentación de miotubos en imágenes de microscopía</h1>
+<p style="margin-top:36px">Diego Barragán Castillo<br>Fernando Ramos Valdez<br>Mateo Yáñez Tanaka</p>
+<p class="mu" style="opacity:.6;font-size:22px;margin-top:28px">Diciembre de 2026</p></div></section>
+
+<!-- 2 -->
+<section class="slide"><h2>El problema</h2>
+<ul><li>Los miotubos son estructuras alargadas y ramificadas que aparecen en cultivos celulares</li>
+<li>Medirlos exige delimitarlos en cada imagen, y hoy eso es manual</li>
+<li>Objetivo: clasificar cada píxel como <b>miotubo</b> o <b>fondo</b></li></ul>
+<p class="mu" style="margin-top:34px">Segmentación semántica binaria sobre 306 imágenes de microscopía</p></section>
+
+<!-- 3 divider -->
+<section class="slide dark m"><div class="bar"></div><div class="in"><div class="k">Parte 1</div><h1>Análisis exploratorio</h1></div></section>
+
+<!-- 4 -->
+<section class="slide"><h2>Los datos</h2>
+<div class="stats" style="margin-top:0">
+<div><div class="big">306</div><div class="lab">imágenes</div></div>
+<div><div class="big p">2592×1944</div><div class="lab">píxeles, escala de grises</div></div>
+<div><div class="big">2148</div><div class="lab">instancias, una sola clase</div></div></div>
+<ul style="margin-top:56px"><li>Iluminación muy homogénea (media ≈ 152)</li><li>Objetos oscuros y redondos con contraste parecido al del miotubo</li></ul></section>
+
+<!-- 5 -->
+<section class="slide"><h2>Las etiquetas son rectángulos sobre tramos</h2>
+<div class="fig"><img src="figures/fig_etiqueta.png" style="width:100%"></div>
+<ul style="margin-top:24px;display:flex;gap:40px;padding-left:0;list-style:none"><li style="flex:1;margin:0">Cuatro vértices, siempre</li><li style="flex:1.3;margin:0">Muchos miotubos visibles <b>sin etiqueta</b></li><li style="flex:1.2;margin:0">La máscara es una anotación parcial</li></ul></section>
+
+<!-- 6 -->
+<section class="slide"><h2>Otros defectos en las etiquetas</h2>
+<div class="stats" style="margin-top:0">
+<div><div class="big">34</div><div class="lab">máscaras vacías, algunas con miotubos visibles</div></div>
+<div><div class="big p">2</div><div class="lab">cajas gigantes mal puestas</div></div>
+<div><div class="big">30</div><div class="lab">polígonos fuera de la imagen</div></div></div>
+<p style="margin-top:60px">IoU medio entre polígonos YOLO y máscaras PNG: 0.958; 51 imágenes bajo 0.95.</p></section>
+
+<!-- 7 -->
+<section class="slide"><h2>Desbalance: 1.76 % de los píxeles es miotubo</h2>
+<div class="fig"><img src="figures/fig_desbalance.png" style="max-height:330px"></div>
+<ul class="inl" style="margin-top:26px"><li>Razón fondo:miotubo ≈ 56:1</li><li>Predecir todo fondo da ≈ 98 % de exactitud e IoU = 0</li><li>Usamos IoU, Dice, precisión, recall y PR-AUC</li></ul></section>
+
+<!-- 8 -->
+<section class="slide"><h2>Duplicados y fuga de datos</h2>
+<div class="fig"><img src="figures/fig_fuga.png" style="max-height:330px"></div>
+<ul class="inl" style="margin-top:26px"><li>117 pares casi duplicados</li><li>Partición aleatoria: 36 % de la validación tiene copia en entrenamiento</li><li>Partición agrupada: <b>0 %</b></li></ul></section>
+
+<!-- 9 -->
+<section class="slide"><h2>Partición final</h2>
+<table style="margin-top:10px"><tr><th>Conjunto</th><th>Imágenes</th><th>Instancias</th><th>% miotubo</th></tr>
+<tr><td>Entrenamiento</td><td>136</td><td>1144</td><td>1.73</td></tr>
+<tr><td>Validación</td><td>30</td><td>218</td><td>1.56</td></tr>
+<tr><td>Prueba (evaluada una vez, al final)</td><td>29</td><td>327</td><td>1.50</td></tr></table>
+<p class="mu" style="margin-top:34px">Se excluyeron máscaras vacías y cajas &gt; 20 % del área (37) y 74 duplicados. Semilla 42.</p></section>
+
+<!-- 10 divider -->
+<section class="slide dark"><div class="bar"></div><div class="in"><div class="k">Parte 2</div><h1>Modelos</h1>
+<p style="margin-top:26px">Clásico · HGB · YOLO11-seg · U-Net</p></div></section>
+
+<!-- 11 -->
+<section class="slide"><h2>Cómo comparamos</h2>
+<ul><li>Métricas de píxel sobre la clase miotubo: <b>Dice</b>, IoU, precisión, recall</li>
+<li>Métricas sin umbral: PR-AUC y ROC-AUC</li>
+<li>Umbrales elegidos con entrenamiento (salvo donde se indica)</li>
+<li>YOLO entrega instancias: su métrica propia es mAP de máscara</li></ul>
+<p class="mu" style="margin-top:34px">Prevalencia de miotubo en validación ≈ 2 %: un clasificador al azar tiene PR-AUC ≈ 0.02.</p></section>
+
+<!-- 12 -->
+<section class="slide"><h2>Modelo 1 · Clásico (filtro de Sato)</h2>
+<div class="cols"><div><ul><li>Filtro de crestas, umbral y limpieza morfológica</li><li>Sin parámetros aprendidos</li><li>Confunde células redondas con miotubos</li></ul></div>
+<div><div class="big">0.15</div><div class="lab">Dice de píxel</div>
+<div class="lab" style="margin-top:22px">PR-AUC 0.067 · ROC-AUC 0.720</div></div></div></section>
+
+<!-- 13 -->
+<section class="slide"><h2>Modelo 2 · Clasificador de píxeles (HGB)</h2>
+<div class="fig"><img src="figures/fig_pr_roc.png" style="max-height:290px"></div>
+<div class="cols" style="margin-top:22px;align-items:flex-start"><ul style="flex:1.5"><li>Seis características por píxel, 300 000 píxeles de entrenamiento</li><li>CPU, sin GPU; salida: <b>probabilidad por píxel</b></li></ul>
+<div style="flex:1"><div class="big">0.28</div><div class="lab">Dice · ROC-AUC 0.90</div></div></div></section>
+
+<!-- 14 -->
+<section class="slide" style="padding-top:36px"><h2 style="margin-bottom:12px">HGB: el mapa de probabilidad</h2>
+<div class="cols" style="gap:30px"><div class="fig" style="flex:2.1"><img src="figures/fig_cualitativo.png" style="max-height:540px"></div>
+<div><ul><li>Resalta toda la red de miotubos</li><li>La etiqueta solo cubre algunos tramos</li></ul></div></div></section>
+
+<!-- 15 -->
+<section class="slide"><h2>Modelo 3 · YOLO11-seg</h2>
+<div class="fig"><img src="figures/yolo_finetune_results.png" style="max-height:270px"><div class="cap">Curvas de entrenamiento, <i>fine-tune</i></div></div>
+<div class="cols" style="margin-top:18px;align-items:flex-start"><ul style="flex:1.2"><li style="font-size:24px">yolo11n-seg, 50 épocas, 1024 px</li><li style="font-size:24px">Transferencia: 10 capas congeladas</li><li style="font-size:24px"><i>Fine-tune</i>: todo entrenable</li></ul>
+<table style="font-size:22px"><tr><th>mAP (máscara)</th><th>50</th><th>50-95</th></tr>
+<tr><td>Transferencia</td><td>0.436</td><td>0.160</td></tr>
+<tr class="hl"><td>Fine-tune</td><td>0.476</td><td>0.169</td></tr></table></div></section>
+
+<!-- 16 -->
+<section class="slide"><h2>Modelo 4 · U-Net con encoder ResNet34</h2>
+<div class="fig"><img src="figures/unet_historial.png" style="max-height:290px"></div>
+<ul class="inl" style="margin-top:24px"><li>Encoder preentrenado en ImageNet, 1 canal</li><li>Parches de 512 px, 60 % centrados en miotubo; BCE ponderada + Dice</li><li>Mejor época: 14 de 29 (parada anticipada)</li></ul></section>
+
+<!-- 17 -->
+<section class="slide"><h2>Resultados de píxel en validación</h2>
+<table style="margin-top:6px"><tr><th>Modelo</th><th>PR-AUC</th><th>ROC-AUC</th><th>Dice</th><th>Precisión</th><th>Recall</th></tr>
+<tr><td>Clásico</td><td>0.067</td><td>0.720</td><td>0.154</td><td>0.101</td><td>0.322</td></tr>
+<tr class="hl"><td>HGB</td><td>0.176</td><td>0.897</td><td>0.283</td><td>0.308</td><td>0.262</td></tr>
+<tr><td>U-Net (umbral 0.5)</td><td>0.523</td><td>0.967</td><td>0.510</td><td>0.394</td><td>0.724</td></tr>
+<tr><td>U-Net (umbral F1)</td><td>0.523</td><td>0.967</td><td>0.547</td><td>0.517</td><td>0.582</td></tr></table>
+<p class="mu small" style="margin-top:28px">Línea base y U-Net se evaluaron en selecciones de validación distintas (solo 4 imágenes en común); se compara de nuevo en las siguientes diapositivas.</p></section>
+
+<!-- 18 -->
+<section class="slide" style="padding-top:30px"><h2 style="margin-bottom:10px">Los tres sobre la misma imagen</h2>
+<div class="fig"><img src="figures/ejemplo_tres_modelos.png" style="max-height:545px"></div></section>
+
+<!-- 19 -->
+<section class="slide"><h2>Mover el umbral</h2>
+<div class="fig"><img src="figures/umbrales_misma_imagen.png" style="max-height:400px"></div>
+<p style="margin-top:20px">HGB: con 0.50 se marca toda la red (recall 0.94); con 0.97 casi nada. La U-Net cambia poco entre 0.3 y 0.9.</p></section>
+
+<!-- 20 -->
+<section class="slide"><h2>Misma validación, los tres modelos</h2>
+<div class="fig"><img src="figures/comparacion_curvas.png" style="max-height:330px"></div>
+<div class="cols" style="margin-top:22px;align-items:center"><table style="font-size:22px;flex:1.3"><tr><th>Modelo</th><th>PR-AUC</th><th>Dice máx.</th></tr>
+<tr><td>U-Net</td><td>0.524</td><td>0.551</td></tr><tr><td>YOLO</td><td>0.439</td><td>0.515</td></tr><tr class="hl"><td>HGB</td><td>0.194</td><td>0.274</td></tr></table>
+<p class="mu small" style="flex:1;margin:0">HGB reentrenado con la partición de la U-Net y YOLO; mismas 30 imágenes.</p></div></section>
+
+<!-- 20b -->
+<section class="slide"><h2>Evaluación final en prueba (29 imágenes)</h2>
+<table style="margin-top:6px;font-size:23px"><tr><th>Modelo</th><th>PR-AUC</th><th>ROC-AUC</th><th>Dice</th><th>Dice val.</th><th>Prec.</th><th>Recall</th></tr>
+<tr><td>HGB (umbral de entrenamiento)</td><td>0.115</td><td>0.864</td><td>0.188</td><td>0.254</td><td>0.158</td><td>0.232</td></tr>
+<tr class="hl"><td>U-Net (umbral F1 de val.)</td><td>0.423</td><td>0.982</td><td>0.466</td><td>0.547</td><td>0.375</td><td>0.618</td></tr>
+<tr><td>YOLO11-seg (conf. F1 de val.)</td><td>0.427</td><td>0.957</td><td>0.458</td><td>0.512</td><td>0.336</td><td>0.720</td></tr></table>
+<p class="mu small" style="margin-top:24px">Una sola evaluación, con modelos y umbrales fijados antes. U-Net con umbral 0.5: Dice 0.414. Prevalencia en prueba 1.3 % (PR-AUC al azar ≈ 0.013). No se evaluó el método clásico ni el mAP de YOLO en prueba.</p></section>
+
+<!-- 20c -->
+<section class="slide"><h2>Prueba: curvas y lectura</h2>
+<div class="fig"><img src="figures/curvas_test.png" style="max-height:300px"></div>
+<ul class="inl" style="margin-top:22px"><li>Todos bajan respecto a validación (U-Net: PR-AUC 0.52 → 0.42; Dice 0.55 → 0.47)</li><li>U-Net y YOLO empatan; el HGB queda muy por debajo (PR-AUC 0.115)</li><li>Con 29 imágenes, diferencias pequeñas no son concluyentes</li></ul></section>
+
+<!-- 21 divider -->
+<section class="slide dark m"><div class="bar"></div><div class="in"><div class="k">Parte 3</div><h1>Conclusión</h1></div></section>
+
+<!-- 22 -->
+<section class="slide"><h2>Ningún modelo funcionó bien</h2>
+<div class="quote" style="margin-top:44px">Con anotaciones de mala calidad, rige <i>trash in, trash out</i>.</div>
+<ul style="margin-top:44px"><li>Etiquetas parciales: los falsos positivos incluyen miotubos reales</li><li>Mejor Dice: 0.55 en validación y 0.47 en prueba (U-Net); YOLO: 0.46 en prueba</li><li>Las métricas subestiman lo que el modelo ve</li></ul></section>
+
+<!-- 23 -->
+<section class="slide"><h2>Recomendación: HGB para anotación semiautomática</h2>
+<div class="cols" style="align-items:flex-start;margin-top:10px">
+<div><div class="big p" style="font-size:56px">1</div><p style="margin-top:10px"><b>Bajo coste</b><br>CPU, 6 características, reentrenable en poco tiempo al corregir etiquetas</p></div>
+<div><div class="big p" style="font-size:56px">2</div><p style="margin-top:10px"><b>Mapas de probabilidad</b><br>El umbral se ajusta según cuánto se quiera proponer (ROC-AUC 0.86 en prueba)</p></div>
+<div><div class="big p" style="font-size:56px">3</div><p style="margin-top:10px"><b>Cubre la red completa</b><br>Propone lo que la etiqueta actual no marca</p></div></div></section>
+
+<!-- 24 -->
+<section class="slide"><h2>Siguientes pasos</h2>
+<ul><li>Usar el HGB para proponer contornos y ampliar las anotaciones</li><li>Revisar las 34 máscaras vacías y las cajas erróneas</li><li>Con mejores etiquetas, reevaluar HGB, U-Net y YOLO en un mismo conjunto de validación y en uno de prueba nuevo</li></ul></section>
+
+<!-- 25 -->
+<section class="slide dark"><div class="bar"></div><div class="in"><h1>Preguntas</h1>
+<p style="margin-top:30px">Diego Barragán Castillo · Fernando Ramos Valdez · Mateo Yáñez Tanaka</p></div></section>
+
+<script>
+const S=[...document.querySelectorAll('.slide')];
+S.forEach(s=>{const h=s.querySelector('h2');if(!h||s.classList.contains('dark'))return;const w=document.createElement('div');w.className='body';while(h.nextSibling)w.appendChild(h.nextSibling);s.appendChild(w)});
+S.forEach((s,i)=>{if(!s.classList.contains('dark')){const f=document.createElement('div');f.className='foot';f.innerHTML='<span>Segmentación de miotubos</span><span>'+(i+1)+' / '+S.length+'</span>';s.appendChild(f)}});
+let cur=0;
+function show(n){cur=Math.max(0,Math.min(S.length-1,n));S.forEach((s,i)=>s.classList.toggle('on',i===cur));history.replaceState(null,'','#'+(cur+1));fit()}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720);S[cur].style.transformOrigin='top left';S[cur].style.transform='scale('+k+')';S[cur].style.margin=((innerHeight-720*k)/2)+'px 0 0 '+((innerWidth-1280*k)/2)+'px'}
+addEventListener('resize',fit);
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key))show(cur+1);if(['ArrowLeft','PageUp'].includes(e.key))show(cur-1)});
+addEventListener('click',e=>show(cur+(e.clientX>innerWidth/2?1:-1)));
+if(location.search.includes('print')){S.forEach(s=>s.classList.add('on'));document.body.style.background='#fff'}
+else show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+<style media="print">html,body{background:#fff}.slide{display:block!important;page-break-after:always;transform:none!important;margin:0!important}</style>
+</body></html>

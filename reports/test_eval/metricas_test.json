@@ -1,0 +1,137 @@
+{
+  "HGB | umbral de entrenamiento": {
+    "umbral": 0.8998059898395084,
+    "val": {
+      "PR-AUC (AP)": 0.1921145970565876,
+      "ROC-AUC": 0.8740210787888161,
+      "recall@P>=0.80": 0.0,
+      "umbral@P": NaN,
+      "PR-AUC azar (prevalencia)": 0.024704482717742893,
+      "IoU miotubo": 0.1453134186771543,
+      "Dice miotubo": 0.25375310601877415,
+      "precision miotubo": 0.25551231039216027,
+      "recall miotubo": 0.25201796027488815,
+      "mIoU": 0.5542324183211353
+    },
+    "test": {
+      "PR-AUC (AP)": 0.11490371306265923,
+      "ROC-AUC": 0.8635369565168509,
+      "recall@P>=0.80": 0.0,
+      "umbral@P": NaN,
+      "PR-AUC azar (prevalencia)": 0.012902347027979684,
+      "IoU miotubo": 0.10353445333535591,
+      "Dice miotubo": 0.18764154217828044,
+      "precision miotubo": 0.15766798533106177,
+      "recall miotubo": 0.23168641162293357,
+      "mIoU": 0.538786823705153
+    }
+  },
+  "HGB | umbral F1 de validación": {
+    "umbral": 0.8600615859031677,
+    "val": {
+      "PR-AUC (AP)": 0.1921145970565876,
+      "ROC-AUC": 0.8740210787888161,
+      "recall@P>=0.80": 0.0,
+      "umbral@P": NaN,
+      "PR-AUC azar (prevalencia)": 0.024704482717742893,
+      "IoU miotubo": 0.15629094267488564,
+      "Dice miotubo": 0.2703315176253698,
+      "precision miotubo": 0.21162314450166617,
+      "recall miotubo": 0.37411955236414113,
+      "mIoU": 0.5529659380231042
+    },
+    "test": {
+      "PR-AUC (AP)": 0.11490371306265923,
+      "ROC-AUC": 0.8635369565168509,
+      "recall@P>=0.80": 0.0,
+      "umbral@P": NaN,
+      "PR-AUC azar (prevalencia)": 0.012902347027979684,
+      "IoU miotubo": 0.10462222692857522,
+      "Dice miotubo": 0.18942625701001772,
+      "precision miotubo": 0.12955880194950153,
+      "recall miotubo": 0.3521504463831087,
+      "mIoU": 0.5327799975193127
+    }
+  },
+  "U-Net | umbral 0.5": {
+    "umbral": 0.5,
+    "val": {
+      "PR-AUC (AP)": 0.5226611002595809,
+      "ROC-AUC": 0.9671587591992983,
+      "recall@P>=0.80": 0.0031661839557162686,
+      "umbral@P": 0.999316930770874,
+      "PR-AUC azar (prevalencia)": 0.024704482717742893,
+      "IoU miotubo": 0.3427030182873059,
+      "Dice miotubo": 0.5104673388229113,
+      "precision miotubo": 0.3941162208410461,
+      "recall miotubo": 0.7242934996829532,
+      "mIoU": 0.6538793977566797
+    },
+    "test": {
+      "PR-AUC (AP)": 0.4225665568902842,
+      "ROC-AUC": 0.9818452794317213,
+      "recall@P>=0.80": 0.0004412912861943718,
+      "umbral@P": 0.9997261762619019,
+      "PR-AUC azar (prevalencia)": 0.012902347027979684,
+      "IoU miotubo": 0.2609319891382378,
+      "Dice miotubo": 0.41387163048590314,
+      "precision miotubo": 0.2816081922383197,
+      "recall miotubo": 0.7804066668929699,
+      "mIoU": 0.6160610403120893
+    }
+  },
+  "U-Net | umbral F1 de validación": {
+    "umbral": 0.8349287509918213,
+    "val": {
+      "PR-AUC (AP)": 0.5226611002595809,
+      "ROC-AUC": 0.9671587591992983,
+      "recall@P>=0.80": 0.0031661839557162686,
+      "umbral@P": 0.999316930770874,
+      "PR-AUC azar (prevalencia)": 0.024704482717742893,
+      "IoU miotubo": 0.37687508149512694,
+      "Dice miotubo": 0.5474354014539711,
+      "precision miotubo": 0.5167331071314456,
+      "recall miotubo": 0.582016589261538,
+      "mIoU": 0.6763775042032998
+    },
+    "test": {
+      "PR-AUC (AP)": 0.4225665568902842,
+      "ROC-AUC": 0.9818452794317213,
+      "recall@P>=0.80": 0.0004412912861943718,
+      "umbral@P": 0.9997261762619019,
+      "PR-AUC azar (prevalencia)": 0.012902347027979684,
+      "IoU miotubo": 0.30413895665541557,
+      "Dice miotubo": 0.4664210897210032,
+      "precision miotubo": 0.37460510203031583,
+      "recall miotubo": 0.6178587188974507,
+      "mIoU": 0.6428765395254465
+    }
+  },
+  "YOLO11-seg (fine-tune) | umbral F1 de validación": {
+    "umbral": 0.10384736955165863,
+    "val": {
+      "PR-AUC (AP)": 0.43507524540916837,
+      "ROC-AUC": 0.9313381816766777,
+      "recall@P>=0.80": 0.00265633836609484,
+      "umbral@P": 0.5365657210350037,
+      "PR-AUC azar (prevalencia)": 0.024704482717742893,
+      "IoU miotubo": 0.34442441387036193,
+      "Dice miotubo": 0.512374530419043,
+      "precision miotubo": 0.43317448571851414,
+      "recall miotubo": 0.6270158180665284,
+      "mIoU": 0.6572383726298889
+    },
+    "test": {
+      "PR-AUC (AP)": 0.4274183450230132,
+      "ROC-AUC": 0.9574236390954718,
+      "recall@P>=0.80": 0.030058725686547404,
+      "umbral@P": 0.4494514465332031,
+      "PR-AUC azar (prevalencia)": 0.012902347027979684,
+      "IoU miotubo": 0.2973633377388719,
+      "Dice miotubo": 0.45841180968954437,
+      "precision miotubo": 0.336284308555978,
+      "recall miotubo": 0.719830951491904,
+      "mIoU": 0.6376061269594859
+    }
+  }
+}

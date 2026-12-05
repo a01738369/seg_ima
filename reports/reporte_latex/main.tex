@@ -6,45 +6,82 @@
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{float}
 \usepackage{microtype}
-\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue!50!black,citecolor=black]{hyperref}
 
 \addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
 \graphicspath{{figures/}}
 \captionsetup{font=small,labelfont=bf}
 \setlength{\parskip}{0.4em}
 \setlength{\parindent}{0pt}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\fvset{fontsize=\small}
 
-\title{Segmentación de miotubos en imágenes de microscopía}
+\newcommand{\repo}{\url{https://github.com/a01738369/seg_ima.git}}
+
+\title{Segmentación de miotubos en imágenes de microscopía:\\ diagnóstico de los datos, cuatro enfoques y evaluación final}
 \author{Diego Barragán Castillo \and Fernando Ramos Valdez \and Mateo Yáñez Tanaka}
-\date{Diciembre de 2026}
+\date{Diciembre de 2026\\[0.6em]
+{\small Código, resultados y figuras: \repo}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
 \noindent
-Este informe describe el trabajo hecho sobre la segmentación de miotubos en 306 imágenes de microscopía (conjunto \texttt{vt}). Comparamos cuatro enfoques: un método clásico basado en el filtro de Sato, un clasificador de píxeles con \textit{HistGradientBoosting} (HGB), YOLO11-seg en dos variantes y una U-Net con encoder ResNet34. Ningún modelo tuvo un buen desempeño. El mejor Dice de píxel en validación fue 0.55 (U-Net) y el del HGB fue 0.28. Las anotaciones son rectángulos que cubren solo tramos de los miotubos y dejan muchos sin marcar, de modo que, por el principio de \textit{trash in, trash out}, la calidad de las etiquetas limita lo que cualquier modelo puede lograr. Aun así, por su bajo coste computacional y porque sus mapas de probabilidad permiten clasificar con distintos umbrales, recomendamos el uso de HGB para realizar anotación semiautomática.
+Este informe documenta el trabajo realizado para segmentar miotubos en 306 imágenes de microscopía (conjunto \texttt{vt}). Se construyó un \textit{pipeline} reproducible de datos (inventario, detección de duplicados, exclusiones documentadas y una partición agrupada sin fuga de información) y se comparó, con un protocolo de evaluación común, cuatro enfoques: un método clásico basado en el filtro de Sato, un clasificador de píxeles con \textit{HistGradientBoosting} (HGB), YOLO11-seg en dos variantes y una U-Net con encoder ResNet34. El conjunto de prueba se evaluó una sola vez, al final, con modelos y umbrales ya fijados. En validación, el mejor Dice de píxel fue 0.55 (U-Net) frente a 0.28 del HGB; en prueba fue 0.47 (U-Net), 0.46 (YOLO11-seg) y 0.19 (HGB), con U-Net y YOLO prácticamente empatados en PR-AUC (0.42). Una parte central del trabajo fue el diagnóstico de la calidad de las anotaciones: son rectángulos que cubren solo tramos de los miotubos y dejan muchos sin marcar, lo que limita la cota alcanzable por cualquier modelo y hace que las métricas subestimen lo que los modelos realmente detectan. Con base en ello, y por su bajo coste computacional y sus mapas de probabilidad con umbral ajustable, proponemos el HGB como herramienta de anotación semiautomática para ampliar y corregir las etiquetas, tras lo cual los modelos profundos podrán reevaluarse en mejores condiciones.
 \end{abstract}
 
-\section{El problema}
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introducción y alcance}
+%=====================================================================
 
 Los miotubos son estructuras alargadas, oscuras y ramificadas que se forman en cultivos celulares cuando los mioblastos se fusionan. Medirlos (su área, su longitud, qué tan continuos son) requiere delimitarlos primero en cada imagen, y hoy eso se hace a mano, con el tiempo que implica. El objetivo del proyecto fue automatizar esa delimitación mediante segmentación semántica binaria: cada píxel debe clasificarse como miotubo o como fondo.
 
-Desde el inicio había cuatro dificultades a la vista. Las clases están muy desbalanceadas, las anotaciones son incompletas, hay imágenes duplicadas que pueden contaminar la evaluación y la imagen contiene muchos objetos oscuros y redondos (células sin fusionar, restos, burbujas) cuyo contraste se parece al de un miotubo.
+Desde el inicio había cuatro dificultades a la vista:
+\begin{itemize}
+\item \textbf{Desbalance extremo:} solo alrededor de 1.8\,\% de los píxeles es miotubo.
+\item \textbf{Anotaciones incompletas:} las etiquetas son rectángulos sobre tramos de miotubo y no contornos completos.
+\item \textbf{Posible fuga de información:} hay imágenes casi duplicadas que, de caer en particiones distintas, inflarían artificialmente la evaluación.
+\item \textbf{Objetos que confunden:} células sin fusionar, restos y burbujas tienen un contraste parecido al de un miotubo.
+\end{itemize}
 
+\subsection{Contribuciones del trabajo}
+
+\begin{enumerate}
+\item Un \textit{pipeline} de datos reproducible y parametrizado (\texttt{config.json}), que no modifica los originales y deja trazabilidad de cada exclusión y de cada duplicado descartado.
+\item Un diagnóstico cuantitativo de los datos: desbalance, defectos de anotación y fuga de información (36\,\% de la validación en una partición aleatoria ingenua frente a 0\,\% en la agrupada).
+\item Un protocolo de evaluación común a todos los modelos (mismas imágenes, misma escala, mismas máscaras de referencia, mismas métricas) y una evaluación final en prueba realizada una sola vez.
+\item Cuatro enfoques de segmentación implementados y comparados: clásico, HGB, YOLO11-seg y U-Net.
+\item Un análisis de por qué las cifras absolutas son moderadas y de qué ocurre con los errores, que lleva a una recomendación concreta: usar el HGB para anotación semiautomática.
+\end{enumerate}
+
+\subsection{Repositorio}
+
+Todo el código, los resultados intermedios, las figuras y este informe están en \repo. La sección~\ref{sec:repro} y el apéndice~\ref{app:repo} describen su estructura y cómo reproducir cada resultado.
+
+%=====================================================================
 \section{Análisis exploratorio}
+%=====================================================================
 
 \subsection{Las imágenes}
 
-El conjunto tiene 306 imágenes de 2592$\times$1944 píxeles, todas en escala de grises de 8 bits. La intensidad media es muy estable entre imágenes (alrededor de 152, con desviación de 8) y casi no hay saturación (0.1\,\% de los píxeles en promedio). Hay un viñeteo leve, con el centro cerca de 4\,\% más brillante que las esquinas, y unas 20 imágenes dejan ver el borde del pozo, un artefacto que un modelo podría confundir con estructura. Los nombres de archivo siguen dos convenciones: 254 imágenes llevan un identificador de pozo y campo, y entre 51 y 52 llevan el prefijo \textit{cellNN}.
+El conjunto tiene 306 imágenes de 2592$\times$1944 píxeles, todas en escala de grises de 8 bits. La intensidad media es muy estable entre imágenes (alrededor de 152, con desviación de 8) y casi no hay saturación (0.1\,\% de los píxeles en promedio). Hay un viñeteo leve, con el centro cerca de 4\,\% más brillante que las esquinas, y unas 20 imágenes dejan ver el borde del pozo, un artefacto que un modelo podría confundir con estructura. Los nombres de archivo siguen dos convenciones: 254 imágenes llevan un identificador de pozo y campo (con un UUID de lote), y entre 51 y 52 llevan el prefijo \textit{cellNN}. Estos metadatos se extraen en el inventario y se usan después para agrupar imágenes relacionadas.
 
 \subsection{Las anotaciones}
 
-Hay 2148 instancias en una sola clase, y todas son rectángulos rotados de cuatro vértices colocados sobre tramos rectos de miotubo, no sobre su contorno completo (Figura~\ref{fig:etiqueta}). Al revisar las imágenes vimos que muchos miotubos y ramas visibles no tienen anotación alguna. La máscara semántica es por lo tanto una anotación parcial: una parte considerable de los píxeles de miotubo figura como fondo. Un miotubo ramificado, además, se reparte entre varias cajas. La mediana es de 6 instancias por imagen (máximo 34), el ancho mediano de un miotubo es de unos 40 píxeles y la orientación es aproximadamente uniforme.
+Hay 2148 instancias en una sola clase, y todas son rectángulos rotados de cuatro vértices colocados sobre tramos rectos de miotubo, no sobre su contorno completo (Figura~\ref{fig:etiqueta}). Al revisar las imágenes vimos que muchos miotubos y ramas visibles no tienen anotación alguna. La máscara semántica es por lo tanto una anotación parcial: una parte considerable de los píxeles de miotubo figura como fondo. Un miotubo ramificado, además, se reparte entre varias cajas. La mediana es de 6 instancias por imagen (máximo 34), el ancho mediano de un miotubo es de unos 40 píxeles y la orientación es aproximadamente uniforme, lo que justifica los aumentos con volteos y rotaciones de 90° descritos más adelante.
 
 \begin{figure}[H]
 \centering
@@ -53,15 +90,21 @@ Hay 2148 instancias en una sola clase, y todas son rectángulos rotados de cuatr
 \label{fig:etiqueta}
 \end{figure}
 
-Encontramos además varios defectos puntuales. Hay 34 máscaras vacías (11\,\%) sin ninguna instancia asociada, y al menos algunas contienen miotubos claramente visibles, de modo que mezclan negativos verdaderos con imágenes simplemente sin anotar. Dos cajas son gigantes y están mal puestas (ocupan 47\,\% y 72.8\,\% de la imagen, y la segunda no cubre ningún miotubo). Treinta polígonos se salen del rango $[0,1]$ y el conversor a COCO los descartó, por lo que COCO tiene 2118 anotaciones y YOLO 2148. Por último, al rasterizar los polígonos YOLO y compararlos con las máscaras PNG obtuvimos un IoU medio de 0.958, con 51 imágenes por debajo de 0.95.
+Encontramos además varios defectos puntuales, que documentamos en lugar de corregir en silencio:
+\begin{itemize}
+\item \textbf{34 máscaras vacías} (11\,\%) sin ninguna instancia asociada. Al menos algunas contienen miotubos claramente visibles, de modo que mezclan negativos verdaderos con imágenes simplemente sin anotar.
+\item \textbf{2 cajas gigantes mal puestas}, que ocupan 47\,\% y 72.8\,\% de la imagen (la segunda no cubre ningún miotubo).
+\item \textbf{30 polígonos fuera del rango $[0,1]$}, que el conversor a COCO descartó: COCO tiene 2118 anotaciones y YOLO 2148.
+\item \textbf{Discrepancia entre formatos:} al rasterizar los polígonos YOLO y compararlos con las máscaras PNG obtuvimos un IoU medio de 0.958, con 51 imágenes por debajo de 0.95.
+\end{itemize}
 
 \subsection{Desbalance de clases}
 
-Solo el 1.76\,\% de los píxeles es miotubo, es decir, una razón de unos 56 píxeles de fondo por cada uno de miotubo. La mediana por imagen es todavía menor (0.86\,\%). Un modelo que declarara todo como fondo tendría una exactitud cercana a 98\,\% y un IoU de cero, así que descartamos la exactitud y evaluamos con IoU, Dice, precisión y recall de la clase miotubo, además de PR-AUC y ROC-AUC.
+Solo el 1.76\,\% de los píxeles es miotubo, es decir, una razón de unos 56 píxeles de fondo por cada uno de miotubo. La mediana por imagen es todavía menor (0.86\,\%). Un modelo que declarara todo como fondo tendría una exactitud cercana a 98\,\% y un IoU de cero, así que descartamos la exactitud y evaluamos con IoU, Dice, precisión y recall de la clase miotubo, además de PR-AUC y ROC-AUC (sección~\ref{sec:metricas}). El valor teórico del peso positivo de la BCE sería $\approx 56$; en la U-Net usamos 10 y compensamos el resto con el muestreo de parches centrados en miotubos.
 
 \subsection{Duplicados y fuga de datos}
 
-Un hash perceptual (dHash) reveló 117 pares casi duplicados (distancia de Hamming de 6 o menos), de los cuales 16 son idénticos. Forman 54 clústeres de al menos dos copias, con 138 imágenes involucradas, y en 109 pares las dos copias tienen anotaciones distintas (IoU menor a 0.9). Si las imágenes se reparten al azar entre entrenamiento y validación, una media de 36.2\,\% de la validación tiene una copia en entrenamiento (hasta 56.5\,\% según la semilla, sobre 50 pruebas). Para evitarlo agrupamos los duplicados y los identificadores de célula antes de partir, con lo que la fuga bajó a cero (Figura~\ref{fig:desbalance-fuga}).
+Un hash perceptual (dHash de 64 bits) reveló 117 pares casi duplicados (distancia de Hamming de 6 o menos), de los cuales 16 son idénticos. Forman 54 clústeres de al menos dos copias, con 138 imágenes involucradas (la copia más repetida aparece 14 veces), y en 109 pares las dos copias tienen anotaciones distintas (IoU menor a 0.9). Si las imágenes se reparten al azar entre entrenamiento y validación, una media de 36.2\,\% de la validación tiene una copia en entrenamiento (desviación de 6.8 puntos y hasta 56.5\,\% según la semilla, sobre 50 pruebas). Para evitarlo agrupamos los duplicados y los identificadores de célula antes de partir, con lo que la fuga bajó a cero (Figura~\ref{fig:desbalance-fuga}). Este paso es importante: sin él, los resultados de validación y prueba habrían sido optimistas de forma difícil de detectar.
 
 \begin{figure}[H]
 \centering
@@ -77,9 +120,33 @@ Un hash perceptual (dHash) reveló 117 pares casi duplicados (distancia de Hammi
 \label{fig:desbalance-fuga}
 \end{figure}
 
-\subsection{Partición}
+%=====================================================================
+\section{Pipeline de datos y partición}
+%=====================================================================
 
-Antes de partir excluimos las 34 máscaras vacías y las imágenes con cajas mayores al 20\,\% del área (37 imágenes en total) y descartamos 74 duplicados. Las 195 imágenes restantes se repartieron por grupos en proporción 70/15/15 con semilla 42 (Tabla~\ref{tab:particion}). El conjunto de prueba no se tocó en ningún experimento, de modo que todos los resultados que siguen son de validación.
+El \textit{pipeline} (\texttt{scripts/run\_pipeline.py}) tiene tres pasos, todos controlados desde \texttt{config.json} y ninguno modifica los datos originales.
+
+\begin{enumerate}
+\item \textbf{Inventario} (\texttt{manifest.py}): una fila por imagen con rutas, metadatos extraídos del nombre (UUID, pozo, campo, \textit{cellNN}), estadísticas de la máscara y de las etiquetas (fracción de píxeles anotados, área máxima de una instancia) y el dHash.
+\item \textbf{Partición} (\texttt{split.py} y \texttt{leakage.py}): exclusiones, deduplicación y partición agrupada, descritas abajo.
+\item \textbf{Preparación} (\texttt{prepare.py}): escribe los conjuntos de trabajo a escala 0.5, redimensionando la imagen con interpolación por área y la máscara con vecino más cercano.
+\end{enumerate}
+
+\subsection{Exclusiones documentadas}
+
+Se marcan (no se borran) con un motivo en la columna \texttt{excluded\_reason}: las máscaras vacías, porque mezclan negativos reales con imágenes sin anotar, y las imágenes con una caja de más del 20\,\% del área, por ser errores evidentes. En total son 37 imágenes. Todas las exclusiones quedan en \texttt{descartadas.csv} para poder revisarlas o revertirlas.
+
+\subsection{Deduplicación y agrupación}
+
+Las imágenes con distancia dHash $\le 6$ o con el mismo identificador \textit{cellNN} forman un clúster de copias; de cada clúster se conserva una sola imagen, la de más píxeles anotados (74 copias descartadas). Para la partición, los grupos se construyen con una unión de conjuntos disjuntos (\textit{union--find}) sobre duplicados y \textit{cellNN}.
+
+El diseño contemplaba agrupar también por UUID de lote, pero la verificación automática mostró que, al conectarse por duplicados lotes distintos, ese criterio generaba un grupo con 44\,\% de las imágenes, lo que haría imposible una partición razonable. El código lo detecta (umbral de 35\,\%), avisa y usa solo duplicados y \textit{cellNN}; el grupo mayor resultante contiene el 4.6\,\% de las imágenes.
+
+Los grupos completos se asignan a entrenamiento, validación y prueba con proporciones 70/15/15, semilla 42, procesando primero los grupos más grandes y asignando cada uno a la partición más lejos de su objetivo. Un \texttt{assert} verifica que ningún grupo quede repartido en dos particiones.
+
+\subsection{Partición final}
+
+Las 195 imágenes restantes (306 $-$ 37 excluidas $-$ 74 duplicados) quedaron como muestra la Tabla~\ref{tab:particion}. El conjunto de prueba no se tocó durante el desarrollo: los resultados de las secciones de validación no lo usan, y se evaluó una sola vez al final con los modelos y umbrales ya fijados (sección~\ref{sec:test}).
 
 \begin{table}[H]
 \centering
@@ -97,32 +164,79 @@ Prueba & 29 & 327 & 1.505 & 65.5 \\
 \end{tabular}
 \end{table}
 
+Las tres particiones tienen un desbalance parecido al del conjunto original, por lo que las métricas son comparables entre sí.
+
+%=====================================================================
+\section{Protocolo de evaluación}
+\label{sec:metricas}
+%=====================================================================
+
+Todos los modelos se evalúan con el mismo código (\texttt{myotubes.metrics}) y las mismas reglas, para que las cifras sean comparables:
+
+\begin{itemize}
+\item \textbf{Clase de interés:} las métricas se calculan sobre la clase miotubo.
+\item \textbf{Referencia:} las máscaras PNG originales, reducidas a escala 0.25 con vecino más cercano.
+\item \textbf{Métricas con umbral:} IoU $=\frac{TP}{TP+FP+FN}$, Dice (F1) $=\frac{2TP}{2TP+FP+FN}$, precisión y recall.
+\item \textbf{Métricas sin umbral:} PR-AUC (precisión promedio) y ROC-AUC, además del recall máximo con precisión de al menos 0.80. Para un clasificador aleatorio el PR-AUC es igual a la prevalencia (alrededor de 0.02 aquí), por lo que valores de 0.4 a 0.5 representan una mejora de más de un orden de magnitud.
+\item \textbf{Matrices de confusión} en píxeles y métricas por imagen.
+\item \textbf{Origen de los umbrales:} el HGB usa uno elegido en entrenamiento; la U-Net y YOLO usan, además del umbral por defecto, uno elegido en validación. Ningún umbral se ajusta con el conjunto de prueba.
+\end{itemize}
+
+La razón de usar PR-AUC como métrica principal es que no depende del umbral y es sensible al desbalance, a diferencia de la exactitud o el ROC-AUC, que con 98\,\% de fondo se ven favorecidos por los verdaderos negativos.
+
+%=====================================================================
 \section{Modelos}
+%=====================================================================
 
-\subsection{Línea base clásica}
+\subsection{Línea base clásica (filtro de Sato)}
 
-El primer método no aprende nada. Aplica el filtro de crestas de Sato (con $\sigma$ de 2, 3, 4 y 5) a la imagen normalizada, binariza con un umbral ajustado solo con los datos de entrenamiento y elimina objetos de menos de 30 píxeles. Se evalúa a escala 0.25.
+El primer método no aprende nada. Normaliza la imagen (recorte a los percentiles 1 y 99), aplica el filtro de crestas oscuras de Sato (con $\sigma$ de 2, 3, 4 y 5), escala la respuesta con su percentil 99.5 en entrenamiento, binariza con el umbral que maximiza F1 en entrenamiento y limpia con una apertura morfológica de 3$\times$3 y la eliminación de objetos de menos de 30 píxeles. Se evalúa a escala 0.25.
 
 \subsection{Clasificador de píxeles con HGB}
 
-El segundo método clasifica cada píxel con un \textit{HistGradientBoostingClassifier} (200 iteraciones, tasa de aprendizaje 0.1) entrenado con 150\,000 píxeles por clase muestreados del conjunto de entrenamiento. Las seis características de cada píxel son la intensidad normalizada, dos suavizados gaussianos ($\sigma=1.5$ y $\sigma=4$), la desviación estándar local en una ventana de 9$\times$9, cuánto más oscuro es el píxel que su fondo local y la respuesta del filtro de Sato. La salida es un mapa de probabilidad por píxel, que binarizamos con el umbral que maximiza F1 en entrenamiento (0.889). Todo corre en CPU, sin GPU, sobre imágenes reducidas a escala 0.25.
+El segundo método clasifica cada píxel con un \textit{HistGradientBoostingClassifier} (200 iteraciones, tasa de aprendizaje 0.1, semilla 42) entrenado con 150\,000 píxeles por clase muestreados del conjunto de entrenamiento (unos 300\,000 en total). Las seis características de cada píxel son:
+\begin{enumerate}
+\item la intensidad normalizada;
+\item un suavizado gaussiano con $\sigma=1.5$;
+\item un suavizado gaussiano con $\sigma=4$;
+\item la desviación estándar local en una ventana de 9$\times$9 (textura);
+\item cuánto más oscuro es el píxel que su fondo local (gaussiano con $\sigma=25$ menos el suavizado de $\sigma=1.5$);
+\item la respuesta del filtro de Sato.
+\end{enumerate}
+La salida es un mapa de probabilidad por píxel, que se binariza con el umbral que maximiza F1 en entrenamiento (0.889; al muestrearse de forma balanceada, el cálculo re-pondera a la prevalencia real). Se aplica la misma limpieza morfológica que en el método clásico. Todo corre en CPU, sin GPU, sobre imágenes reducidas a escala 0.25.
 
 \subsection{YOLO11-seg}
 
-Usamos \textit{yolo11n-seg} preentrenado, con una sola clase, 50 épocas, imágenes a 1024 píxeles, lote de 8 y semilla 42. Probamos dos configuraciones: transferencia, con las primeras 10 capas congeladas, y \textit{fine-tune}, con todos los parámetros entrenables. Cada entrenamiento tardó cerca de 12 minutos en GPU. YOLO devuelve instancias y no mapas de píxeles, así que su métrica natural es el mAP de máscara.
+Usamos \textit{yolo11n-seg} preentrenado, con una sola clase, 50 épocas, imágenes a 1024 píxeles (con lo que el ancho típico de un miotubo, unos 40 píxeles, queda en unos 16), lote de 8 y semilla 42. Se usan los polígonos tal cual vienen en las etiquetas y las particiones agrupadas del \textit{pipeline}, de modo que no hay una partición aleatoria propia y no hay fuga. Probamos dos configuraciones: \textbf{transferencia}, con las primeras 10 capas congeladas, y \textit{\textbf{fine-tune}}, con todos los parámetros entrenables. El resto de la configuración es la de Ultralytics por defecto (optimizador automático, $lr_0=0.01$, \textit{mosaic}, volteos horizontal y vertical con probabilidad 0.5, aumentos de color y escala, \textit{random erasing} y precisión mixta). Cada entrenamiento tardó cerca de 12 minutos en una GPU de Google Colab. YOLO devuelve instancias y no mapas de píxeles, así que su métrica natural es el mAP de máscara; para compararlo con los demás se construye un puntaje por píxel (sección~\ref{sec:yolopix}).
 
 \subsection{U-Net con encoder ResNet34}
 
-La U-Net usa un encoder ResNet34 preentrenado en ImageNet, adaptado a un canal. Se entrenó con parches aleatorios de 512 píxeles tomados de imágenes a escala 0.5, y el 60\,\% de los parches se centra en un miotubo para compensar el desbalance. Los aumentos fueron volteos, rotaciones de 90°, cambios de brillo y contraste y algo de ruido. La pérdida combina BCE con peso positivo 10 y Dice, el optimizador fue AdamW (tasa de aprendizaje $3\times10^{-4}$ con decaimiento coseno), y usamos 100 pasos por época, lote de 8 y parada anticipada con paciencia de 15 épocas. La mejor época fue la 14 (PR-AUC de validación de 0.525) y el entrenamiento se detuvo en la 29, tras unos 16 minutos en total (Figura~\ref{fig:unet-hist}). La evaluación final usa probabilidades de la imagen completa a escala 0.25 con dos umbrales: 0.5 y el que maximiza F1 en validación (0.836).
+La U-Net (biblioteca \texttt{segmentation\_models\_pytorch}) usa un encoder ResNet34 preentrenado en ImageNet, con los pesos de la primera capa adaptados a un canal. Detalles del entrenamiento:
+\begin{itemize}
+\item \textbf{Datos:} imágenes a escala 0.5, normalizadas con la media y desviación estándar calculadas solo con entrenamiento.
+\item \textbf{Parches:} 512 píxeles, aleatorios; el 60\,\% se centra en un píxel de miotubo para compensar el desbalance.
+\item \textbf{Aumentos:} volteos, rotaciones de 90°, cambios de brillo y contraste y ruido gaussiano ocasional.
+\item \textbf{Pérdida:} BCE con peso positivo 10 más pérdida Dice. El código incluye también una pérdida clDice opcional para estructuras tubulares, que no se usó en la corrida de referencia.
+\item \textbf{Optimización:} AdamW (tasa de aprendizaje $3\times10^{-4}$, decaimiento de pesos $10^{-4}$) con decaimiento coseno, 100 pasos por época, lote de 8 y precisión mixta.
+\item \textbf{Selección:} se guarda el punto con mayor PR-AUC de validación y se detiene el entrenamiento tras 15 épocas sin mejorar.
+\end{itemize}
+La mejor época fue la 14 (PR-AUC de validación de 0.525) y el entrenamiento se detuvo en la 29, tras unos 16 minutos en total (Figura~\ref{fig:unet-hist}). La inferencia usa la imagen completa (con relleno a múltiplo de 32) y se evalúa con dos umbrales: 0.5 y el que maximiza F1 en validación (0.836).
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\textwidth]{unet_historial.png}
-\caption{Historial de entrenamiento de la U-Net. La métrica de validación oscila bastante entre épocas.}
+\caption{Historial de entrenamiento de la U-Net. La métrica de validación oscila bastante entre épocas, algo esperable con solo 30 imágenes de validación y una clase tan escasa.}
 \label{fig:unet-hist}
 \end{figure}
 
-\section{Resultados}
+\subsection{Puntaje por píxel de YOLO}
+\label{sec:yolopix}
+
+Para evaluar a YOLO con las mismas métricas que los demás, la predicción se hace con un umbral de confianza muy bajo (0.001) y, para cada instancia, se multiplica su máscara por su confianza; el puntaje de cada píxel es el máximo entre instancias. Así se obtiene un mapa continuo sobre el que se calculan PR-AUC, ROC-AUC y curvas Dice--umbral. En la evaluación final se fija el umbral de confianza que maximiza F1 en validación (0.10).
+
+%=====================================================================
+\section{Resultados en validación}
+%=====================================================================
 
 \subsection{Métricas de píxel}
 
@@ -183,7 +297,7 @@ U-Net, F1 & 9\,087\,644 & 126\,792 & 97\,656 & 135\,748 \\
 
 \subsection{Resultados por imagen}
 
-El desempeño cambia mucho de una imagen a otra. El Dice por imagen tiene una media de 0.125 en el método clásico, 0.220 en el HGB y 0.490 en la U-Net con umbral 0.5 (0.538 con el umbral F1). El HGB deja dos imágenes con Dice nulo y la U-Net deja una. En el HGB la peor imagen de validación es una red densa de miotubos con apenas unos pocos tramos anotados (Figura~\ref{fig:cualitativo}), donde el modelo marca como falsos positivos estructuras que en realidad son miotubos sin etiqueta.
+El desempeño cambia mucho de una imagen a otra. El Dice por imagen tiene una media de 0.125 en el método clásico, 0.220 en el HGB y 0.490 en la U-Net con umbral 0.5 (0.538 con el umbral F1). El HGB deja dos imágenes con Dice nulo y la U-Net deja una. En el HGB la peor imagen de validación es una red densa de miotubos con apenas unos pocos tramos anotados (Figura~\ref{fig:cualitativo}), donde el modelo marca como falsos positivos estructuras que en realidad son miotubos sin etiqueta. Es decir, el peor caso numérico del HGB es en buena parte un defecto de la referencia y no del modelo.
 
 \begin{figure}[H]
 \centering
@@ -200,7 +314,7 @@ El desempeño cambia mucho de una imagen a otra. El Dice por imagen tiene una me
 
 \subsection{YOLO11-seg}
 
-La Tabla~\ref{tab:yolo} resume los máximos de validación de las dos configuraciones. El \textit{fine-tune} supera a la transferencia en mAP50 y en mAP50-95. Las predicciones de ambas son fragmentadas y a menudo dejan contornos incompletos. Estas cifras son métricas de instancia y no se pueden comparar directamente con las de píxel de la sección anterior; el desempeño de píxel de YOLO aparece más abajo.
+La Tabla~\ref{tab:yolo} resume los máximos de validación de las dos configuraciones. El \textit{fine-tune} supera a la transferencia en mAP50 y en mAP50-95, lo que sugiere que, con imágenes de microscopía muy distintas de las de preentrenamiento, conviene adaptar también las capas iniciales. Las predicciones de ambas son fragmentadas y a menudo dejan contornos incompletos, lo cual es coherente con haber aprendido de rectángulos parciales. Estas cifras son métricas de instancia y no se pueden comparar directamente con las de píxel de la sección anterior; el desempeño de píxel de YOLO aparece más abajo.
 
 \begin{table}[H]
 \centering
@@ -244,7 +358,7 @@ Fine-tune & 0.476 (época 48) & 0.169 (época 45) & 0.489 & 0.538 \\
 
 \subsection{Los tres modelos sobre una misma imagen}
 
-Las métricas de las líneas base y las de la U-Net y YOLO se calcularon sobre selecciones distintas de 30 imágenes de validación: solo coinciden en 4 (prevalencia de miotubo de 1.56\,\% frente a 2.47\,\%). Para poder comparar de forma directa, esta sección y la siguiente usan exactamente las mismas 30 imágenes.
+Las métricas de las líneas base y las de la U-Net y YOLO se calcularon inicialmente sobre selecciones distintas de 30 imágenes de validación: solo coinciden en 4 (prevalencia de miotubo de 1.56\,\% frente a 2.47\,\%). Lo detectamos al preparar la comparación y, para poder comparar de forma directa, esta sección y la siguiente usan exactamente las mismas 30 imágenes.
 
 La Figura~\ref{fig:ejemplo} muestra HGB, U-Net y YOLO (\textit{fine-tune}) sobre una misma imagen de validación (\textit{765e1b21-cell36}), que escogimos porque el desempeño de los tres en ella es cercano a su mediana. Los umbrales son 0.90 para HGB (calibrado en entrenamiento), 0.50 para la U-Net y 0.25 de confianza para YOLO, y la máscara real es la etiqueta rectangular rasterizada.
 
@@ -255,7 +369,7 @@ La Figura~\ref{fig:ejemplo} muestra HGB, U-Net y YOLO (\textit{fine-tune}) sobre
 \label{fig:ejemplo}
 \end{figure}
 
-El mapa del HGB resalta toda la red de miotubos de la imagen, y casi toda su área roja es miotubo visible que simplemente no tiene etiqueta. La U-Net y YOLO hacen otra cosa: reproducen la forma de las anotaciones, con segmentos cortos y aislados de bordes regulares, y sus errores dependen de qué tramos concretos se etiquetaron.
+El mapa del HGB resalta toda la red de miotubos de la imagen, y casi toda su área roja es miotubo visible que simplemente no tiene etiqueta. La U-Net y YOLO hacen otra cosa: reproducen la forma de las anotaciones, con segmentos cortos y aislados de bordes regulares, y sus errores dependen de qué tramos concretos se etiquetaron. En otras palabras, los modelos profundos aprenden en buena medida el \textit{estilo de anotación}, mientras que el HGB, al ser más local, tiende a responder a la apariencia del miotubo.
 
 La Figura~\ref{fig:umbrales} muestra qué pasa en esa imagen al mover el umbral. En el HGB el umbral controla de manera continua lo que se propone: con 0.50 el recall es 0.94 y se marca toda la red, con 0.80 y 0.90 los candidatos se estrechan, y con 0.97 casi no queda predicción. En la U-Net los mapas son más nítidos y el resultado cambia poco entre 0.3 y 0.9.
 
@@ -295,6 +409,46 @@ El Dice máximo se obtiene con un umbral elegido en validación y por eso es opt
 \label{fig:curvas}
 \end{figure}
 
+%=====================================================================
+\section{Evaluación final en el conjunto de prueba}
+\label{sec:test}
+%=====================================================================
+
+Al terminar los experimentos evaluamos una sola vez en las 29 imágenes de prueba (\texttt{evaluate\_test.py}). Los modelos y umbrales ya estaban fijos:
+\begin{itemize}
+\item el \textbf{HGB} se reentrenó con la partición de entrenamiento (el modelo no se había guardado) y usa su umbral de entrenamiento;
+\item la \textbf{U-Net} usa \texttt{best.pt} con umbral 0.5 y con el umbral F1 de validación (0.835);
+\item \textbf{YOLO} usa \texttt{best.pt} del \textit{fine-tune} con el umbral de confianza F1 de validación (0.10).
+\end{itemize}
+El script se detiene si alguna imagen de prueba aparece en entrenamiento o validación, y cada modelo corre en su propio proceso. Las métricas se calculan con el mismo procedimiento que en validación (escala 0.25, máscaras PNG originales). No se evaluó el método clásico, que ya quedó muy por debajo del HGB en validación, ni se calculó el mAP de máscara de YOLO en prueba. La prevalencia de miotubo en prueba es 0.013, que es el PR-AUC de un clasificador aleatorio.
+
+\begin{table}[H]
+\centering
+\caption{Métricas de píxel de la clase miotubo en el conjunto de prueba (29 imágenes). Entre paréntesis, el Dice en validación del mismo modelo y umbral.}
+\label{tab:test}
+\small
+\begin{tabular}{p{5.3cm}rrrrrr}
+\toprule
+Modelo & PR-AUC & ROC-AUC & IoU & Dice (val) & Precisión & Recall \\
+\midrule
+HGB, umbral de entrenamiento (0.900) & 0.115 & 0.864 & 0.104 & 0.188 (0.254) & 0.158 & 0.232 \\
+HGB, umbral F1 de val. (0.860) & 0.115 & 0.864 & 0.105 & 0.189 (0.270) & 0.130 & 0.352 \\
+U-Net, umbral 0.5 & 0.423 & 0.982 & 0.261 & 0.414 (0.510) & 0.282 & 0.780 \\
+U-Net, umbral F1 de val. (0.835) & 0.423 & 0.982 & 0.304 & 0.466 (0.547) & 0.375 & 0.618 \\
+YOLO11-seg, confianza F1 de val. (0.10) & 0.427 & 0.957 & 0.297 & 0.458 (0.512) & 0.336 & 0.720 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{curvas_test.png}
+\caption{Curvas de precisión--recall y Dice según el umbral de los tres modelos en el conjunto de prueba.}
+\label{fig:curvas-test}
+\end{figure}
+
+Lo que se observa es lo siguiente. Primero, todos los modelos empeoran respecto a validación: el PR-AUC de la U-Net baja de 0.52 a 0.42, el del HGB de 0.19 a 0.11, y el Dice de la U-Net con umbral F1 baja de 0.55 a 0.47. Era esperable, porque el mejor punto de entrenamiento de la U-Net y los umbrales se eligieron con validación, así que las cifras de validación eran optimistas; contar con un conjunto de prueba intacto permitió medir esa diferencia. Segundo, el orden de los modelos se mantiene en lo grueso, con el HGB claramente por debajo, pero la U-Net y YOLO quedan empatados en PR-AUC (0.423 y 0.427; la ventaja de YOLO no es relevante con 29 imágenes) y la U-Net apenas por encima en Dice (0.466 frente a 0.458). Tercero, el Dice por imagen de la U-Net (umbral F1) tiene una media de 0.49 y una mediana de 0.53, y el de YOLO una media de 0.49, mientras que el HGB queda en 0.19. Cuarto, con precisión de al menos 0.80 solo YOLO alcanza un recall distinto de cero (0.03), y la U-Net y el HGB no pasan de 0.001. Como en validación, las etiquetas de prueba son los mismos rectángulos parciales, de modo que estas cifras también subestiman lo que los modelos recuperan de miotubos sin anotar.
+
 \subsection{Resumen comparativo}
 
 \begin{table}[H]
@@ -306,26 +460,166 @@ El Dice máximo se obtiene con un umbral elegido en validación y por eso es opt
 \toprule
 Modelo & Salida & Cómputo & Mejor métrica \\
 \midrule
-Clásica & Máscara binaria & Sin entrenamiento & Dice 0.154 \\
-HGB & Mapa de probabilidad & CPU; 6 características, 300\,000 píxeles & Dice 0.283; ROC-AUC 0.897 \\
-YOLO11-seg & Instancias & GPU; unos 12 min & mAP50 0.476; Dice 0.515 \\
-U-Net ResNet34 & Mapa de probabilidad & GPU; unos 16 min; 24 M de parámetros aprox. & Dice 0.547; ROC-AUC 0.967 \\
+Clásica & Máscara binaria & Sin entrenamiento & Dice 0.154 (val.) \\
+HGB & Mapa de probabilidad & CPU; 6 características, 300\,000 píxeles & Dice 0.283 (val.), 0.189 (prueba); ROC-AUC 0.897 (val.), 0.864 (prueba) \\
+YOLO11-seg & Instancias & GPU; unos 12 min & mAP50 0.476 (val.); Dice 0.515 (val.), 0.458 (prueba) \\
+U-Net ResNet34 & Mapa de probabilidad & GPU; unos 16 min; 24 M de parámetros aprox. & Dice 0.547 (val.), 0.466 (prueba); ROC-AUC 0.967 (val.), 0.982 (prueba) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Conclusiones}
+%=====================================================================
+\section{Discusión}
+%=====================================================================
 
-Debido a que las anotaciones son de mala calidad y rige el principio de \textit{trash in, trash out}, ninguno de los modelos tuvo un buen desempeño. Sin embargo, por su bajo coste computacional y porque los mapas de probabilidad muestran la capacidad del modelo para clasificar con distintos umbrales, recomendamos el uso de HGB para realizar anotación semiautomática.
+\subsection{Qué limita el desempeño}
 
-Las etiquetas son rectángulos parciales, hay miotubos visibles sin marcar, 34 máscaras vacías, cajas erróneas y duplicados con anotaciones que no coinciden entre sí. En estas condiciones, los falsos positivos de un modelo incluyen miotubos reales que nadie anotó, y las métricas subestiman lo que el modelo realmente logra. Aun así, la mejor cifra obtenida (Dice de 0.55 en la U-Net) es baja en términos absolutos, y YOLO queda cerca de 0.48 de mAP50 de máscara.
+La mejor cifra obtenida (Dice de 0.47 en prueba) es moderada en términos absolutos, y la evidencia del trabajo apunta a que buena parte de la causa está en la referencia y no solo en los modelos:
+\begin{itemize}
+\item Las etiquetas son rectángulos parciales y hay miotubos visibles sin marcar; por ello los falsos positivos de un modelo incluyen miotubos reales que nadie anotó, y la precisión medida es una cota inferior de la precisión real.
+\item Hay 34 máscaras vacías, cajas erróneas y duplicados con anotaciones que no coinciden entre sí (109 pares con IoU menor a 0.9), lo que añade ruido de etiquetado incluso entre copias de una misma imagen.
+\item Incluso un modelo perfecto sería penalizado si detecta correctamente un miotubo no anotado; el techo de las métricas es, por construcción, inferior a 1.
+\end{itemize}
+Conviene ser precisos: esta es la explicación que mejor encaja con lo observado (los mapas del HGB cubren redes completas que la máscara omite; la U-Net y YOLO reproducen la forma de los rectángulos), pero no la hemos comprobado con un conjunto re-anotado, así que la presentamos como hipótesis bien respaldada y no como un hecho demostrado.
 
-Elegimos el HGB para anotar porque se entrena sin GPU con una muestra pequeña de píxeles y seis características, de modo que puede reentrenarse rápidamente cada vez que se agreguen o corrijan anotaciones. Además produce un mapa de probabilidad por píxel (Figuras~\ref{fig:cualitativo} y~\ref{fig:ejemplo}): al variar el umbral, quien anota puede pasar de candidatos amplios a candidatos conservadores y corregir sobre ellos en lugar de dibujar desde cero. Su ROC-AUC de 0.897 indica una separación útil entre miotubo y fondo a lo largo de los umbrales, y su mapa recupera estructuras que la máscara original no marca, justo las que una herramienta de anotación debería sugerir.
+\subsection{Qué se puede afirmar con seguridad}
 
-Como pasos siguientes proponemos usar el HGB para sugerir contornos y ampliar o corregir las anotaciones actuales, revisar las 34 máscaras vacías y las cajas erróneas y, con las anotaciones mejoradas, volver a evaluar HGB, U-Net y YOLO sobre un mismo conjunto de validación y sobre el de prueba.
+\begin{itemize}
+\item El orden entre enfoques es consistente en validación y en prueba: los métodos profundos (U-Net y YOLO) superan con claridad a los métodos basados en características (HGB y clásico), y el HGB supera al clásico.
+\item La evaluación no está contaminada por duplicados (fuga de 0\,\%) ni por decisiones de ajuste sobre la prueba (evaluada una sola vez, con el script verificando que no haya cruces).
+\item La caída entre validación y prueba es la esperable al pasar de cifras optimistas por selección a una medición independiente.
+\end{itemize}
 
-\section*{Reproducibilidad}
+\subsection{Alcance y limitaciones}
 
-La partición usa la semilla 42 (\texttt{config.json}) y queda guardada en \texttt{data/processed/splits}. La U-Net se entrena con \texttt{scripts/train\_unet.py} y YOLO con \texttt{scripts/train\_yolo.py}, cuyos argumentos quedan en los archivos \texttt{args.yaml} de cada corrida. La línea base y su evaluación están en \texttt{notebooks/02\_pipeline\_y\_linea\_base.ipynb}, y las figuras de las dos últimas subsecciones de resultados se generan con los scripts de \texttt{scripts/report\_figures/}.
+Para que los resultados se interpreten correctamente, listamos explícitamente lo que no se hizo o tiene margen:
+\begin{itemize}
+\item \textbf{Tamaño de las particiones:} 30 imágenes de validación y 29 de prueba son pocas; las diferencias pequeñas (por ejemplo, U-Net frente a YOLO) no son concluyentes y no calculamos intervalos de confianza.
+\item \textbf{Una sola semilla} por modelo; no se midió la variabilidad entre entrenamientos, y la métrica de validación de la U-Net oscila entre épocas.
+\item \textbf{Selecciones de validación distintas} en las primeras líneas base; se corrigió con una comparación sobre las mismas 30 imágenes (secciones de comparación directa), y los valores propios de la U-Net se reprodujeron.
+\item \textbf{Modelo HGB no guardado:} se reentrenó con los mismos datos y semilla para la prueba, por lo que sus cifras de prueba corresponden a esa instancia reentrenada.
+\item \textbf{Método clásico y mAP de YOLO} no se evaluaron en prueba (el primero ya estaba muy por debajo; el segundo es una métrica de instancia no comparable con las de píxel).
+\item \textbf{Referencia común:} las máscaras de referencia son las mismas rectángulos parciales para todos los modelos, así que la comparación entre ellos es justa pero todas las cifras absolutas están subestimadas.
+\item \textbf{Ajuste de hiperparámetros limitado:} usamos configuraciones razonables (YOLO11n, ResNet34, parches de 512 px) sin una búsqueda sistemática; no se exploraron otras arquitecturas (el código admite, por ejemplo, UNet++ o clDice) y es probable que haya margen de mejora.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusiones y recomendación}
+%=====================================================================
+
+Construimos un \textit{pipeline} reproducible, cuantificamos y eliminamos la fuga de datos, comparamos cuatro enfoques con un protocolo común y medimos su desempeño real en un conjunto de prueba intacto. El resultado es un desempeño moderado en todos los modelos (mejor Dice de 0.55 en validación y de 0.47 en prueba, con la U-Net; 0.46 con YOLO en prueba), que consideramos limitado principalmente por la calidad de las anotaciones: con etiquetas parciales y ruidosas rige el principio de \textit{trash in, trash out}, y las métricas subestiman lo que los modelos realmente detectan.
+
+Por eso nuestra recomendación no es desplegar el modelo con la mejor cifra, sino usar el \textbf{HGB para anotación semiautomática}, por tres razones:
+\begin{enumerate}
+\item \textbf{Bajo coste:} se entrena sin GPU con una muestra pequeña de píxeles y seis características, de modo que puede reentrenarse rápidamente cada vez que se agreguen o corrijan anotaciones.
+\item \textbf{Mapas de probabilidad:} al variar el umbral, quien anota puede pasar de candidatos amplios a candidatos conservadores y corregir sobre ellos en lugar de dibujar desde cero. Su ROC-AUC de 0.897 en validación y 0.864 en prueba indica una separación útil entre miotubo y fondo a lo largo de los umbrales, aunque su PR-AUC en prueba (0.115) es cuatro veces menor que la de la U-Net y la de YOLO (0.42).
+\item \textbf{Cobertura de la red completa:} su mapa recupera estructuras que la máscara original no marca, justo las que una herramienta de anotación debería sugerir y que los modelos profundos, al imitar el estilo de las etiquetas, tienden a omitir.
+\end{enumerate}
+
+\subsection{Trabajo futuro}
+
+\begin{enumerate}
+\item Usar el HGB para sugerir contornos y ampliar o corregir las anotaciones actuales, idealmente con revisión humana de los candidatos.
+\item Revisar las 34 máscaras vacías y las cajas erróneas, y reconciliar las anotaciones discrepantes entre duplicados.
+\item Con las anotaciones mejoradas, volver a evaluar HGB, U-Net y YOLO sobre un mismo conjunto de validación y sobre uno de prueba nuevo (el actual ya se usó para la evaluación final), con varias semillas e intervalos de confianza.
+\item Explorar arquitecturas y pérdidas orientadas a estructuras tubulares (UNet++, clDice, modelos de mayor capacidad) una vez que la referencia sea más completa.
+\end{enumerate}
+
+%=====================================================================
+\section{Reproducibilidad}
+\label{sec:repro}
+%=====================================================================
+
+Todo el código y los resultados están en el repositorio: \repo. La partición usa la semilla 42 (\texttt{config.json}) y queda guardada en \texttt{data/processed/splits}. Los datos originales no se versionan (se colocan en \texttt{data/raw/vt}). Los entrenamientos de YOLO y de la U-Net se hicieron en Google Colab; la línea base y su evaluación están en \texttt{notebooks/02\_pipeline\_y\_linea\_base.ipynb}; las figuras de las comparaciones se generan con los scripts de \texttt{scripts/report\_figures/}.
+
+Resumen de los comandos principales (desde la raíz del repositorio):
+
+\begin{Verbatim}[frame=single]
+pip install -r requirements.txt
+python scripts/run_pipeline.py --config config.json --raw data/raw/vt
+python scripts/train_yolo.py --mode finetune        # o --mode transfer
+python scripts/train_unet.py
+python scripts/evaluate_yolo_pixels.py --raw data/raw/vt \
+    --splits data/processed/splits
+python scripts/evaluate_test.py --raw data/raw/vt \
+    --splits data/processed/splits \
+    --unet-ckpt Unet_resnet34/best.pt \
+    --yolo-weights runs/yolo/training/segment_finetune/weights/best.pt
+\end{Verbatim}
+
+\appendix
+
+%=====================================================================
+\section{Estructura del repositorio}
+\label{app:repo}
+%=====================================================================
+
+Repositorio: \repo
+
+\begin{table}[H]
+\centering
+\caption{Contenido principal del repositorio.}
+\small
+\begin{tabular}{p{5.2cm}p{9.6cm}}
+\toprule
+Ruta & Contenido \\
+\midrule
+\texttt{config.json} & Semilla, fracciones de partición, exclusiones y parámetros de la línea base. \\
+\texttt{src/myotubes/io.py} & Lectura de imágenes, máscaras y etiquetas YOLO. \\
+\texttt{src/myotubes/manifest.py} & Paso 1: inventario de los originales (metadatos, estadísticas, dHash). \\
+\texttt{src/myotubes/leakage.py} & Duplicados (dHash), grupos y diagnóstico de fuga. \\
+\texttt{src/myotubes/split.py} & Paso 2: exclusiones, deduplicación y partición agrupada. \\
+\texttt{src/myotubes/prepare.py} & Paso 3: escribe los conjuntos a escala 0.5. \\
+\texttt{src/myotubes/baseline.py} & Línea base clásica y clasificador de píxeles (HGB). \\
+\texttt{src/myotubes/unet\_data.py} & Parches, aumentos y utilidades de la U-Net. \\
+\texttt{src/myotubes/metrics.py} & PR-AUC, ROC-AUC, IoU/Dice, matrices de confusión. \\
+\texttt{scripts/run\_pipeline.py} & Originales $\rightarrow$ inventario $\rightarrow$ particiones $\rightarrow$ conjuntos. \\
+\texttt{scripts/train\_yolo.py} & Entrena YOLO11-seg (transferencia o \textit{fine-tune}). \\
+\texttt{scripts/train\_unet.py} & Entrena la U-Net. \\
+\texttt{scripts/evaluate\_yolo\_} \texttt{pixels.py} & Métricas de píxel para YOLO. \\
+\texttt{scripts/evaluate\_test.py} & Evaluación final en prueba de HGB, U-Net y YOLO. \\
+\texttt{scripts/report\_figures/} & Scripts de las figuras del informe. \\
+\texttt{notebooks/} & EDA y notebook del \textit{pipeline} y la línea base. \\
+\texttt{Unet\_resnet34/} & Resultados de la corrida de referencia de la U-Net (CSV y JSON). \\
+\texttt{runs/yolo/} & Dataset, argumentos y curvas de las corridas de YOLO. \\
+\texttt{reports/} & Este informe, la presentación, resultados de la evaluación en prueba y tablas auxiliares. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Hiperparámetros}
+%=====================================================================
+
+\begin{table}[H]
+\centering
+\caption{Configuración de cada enfoque.}
+\small
+\begin{tabular}{p{3cm}p{11.8cm}}
+\toprule
+Enfoque & Configuración \\
+\midrule
+Clásico & Sato con $\sigma\in\{2,3,4,5\}$ (crestas oscuras); normalización por percentiles 1--99; escala del puntaje en el percentil 99.5; umbral F1 en entrenamiento; apertura 3$\times$3 y objetos mínimos de 30 px; escala de evaluación 0.25. \\
+HGB & \textit{HistGradientBoosting}, 200 iteraciones, tasa 0.1, semilla 42; 150\,000 píxeles por clase; 6 características; umbral F1 en entrenamiento (0.889), re-ponderado a la prevalencia real; misma limpieza morfológica. \\
+YOLO11-seg & \texttt{yolo11n-seg.pt}; una clase; 50 épocas; \texttt{imgsz}=1024; lote 8; semilla 42; optimizador automático, $lr_0=0.01$, $lr_f=0.01$, momento 0.937, decaimiento 0.0005, 3 épocas de calentamiento; \textit{mosaic}=1.0 (desactivado en las últimas 10 épocas); volteos horizontal y vertical 0.5; HSV 0.015/0.7/0.4; escala 0.5; traslación 0.1; \textit{random erasing} 0.4; RandAugment; precisión mixta; transferencia con \texttt{freeze}=10, \textit{fine-tune} con \texttt{freeze}=0. \\
+U-Net & \texttt{smp.Unet}, encoder ResNet34 (ImageNet, 1 canal); parches de 512 px (60\,\% centrados en miotubo); lote 8; 100 pasos por época; hasta 60 épocas con paciencia de 15; AdamW ($3\times10^{-4}$, decaimiento $10^{-4}$), coseno; BCE con peso positivo 10 + Dice; precisión mixta; semilla 42; imágenes a escala 0.5. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Glosario de métricas}
+%=====================================================================
+
+\begin{description}
+\item[Dice (F1)] $2TP/(2TP+FP+FN)$: acuerdo entre la predicción y la referencia, entre 0 y 1.
+\item[IoU] $TP/(TP+FP+FN)$: intersección sobre unión; siempre menor o igual que el Dice.
+\item[Precisión] $TP/(TP+FP)$: fracción de los píxeles marcados que están en la referencia.
+\item[Recall] $TP/(TP+FN)$: fracción de los píxeles de la referencia que el modelo marca.
+\item[PR-AUC] Área bajo la curva precisión--recall; no depende del umbral. Para un clasificador aleatorio equivale a la prevalencia de la clase.
+\item[ROC-AUC] Área bajo la curva ROC; no depende del umbral, pero es poco exigente cuando una clase domina.
+\item[mAP50 / mAP50-95] Precisión promedio de las instancias con IoU mínimo de 0.5, o promediada entre 0.5 y 0.95; es la métrica propia de YOLO.
+\item[dHash] Hash perceptual de 64 bits basado en gradientes entre píxeles vecinos de una versión reducida de la imagen; dos imágenes casi idénticas tienen una distancia de Hamming pequeña.
+\end{description}
 
 \end{document}

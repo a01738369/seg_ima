@@ -1,0 +1,6 @@
+modelo,umbral_tipo,umbral,test PR-AUC (AP),test ROC-AUC,test IoU miotubo,test Dice miotubo,test precision miotubo,test recall miotubo,val Dice miotubo,prevalencia test
+HGB,umbral de entrenamiento,0.8998,0.1149,0.8635,0.1035,0.1876,0.1577,0.2317,0.2538,0.0129
+HGB,umbral F1 de validación,0.8601,0.1149,0.8635,0.1046,0.1894,0.1296,0.3522,0.2703,0.0129
+U-Net,umbral 0.5,0.5,0.4226,0.9818,0.2609,0.4139,0.2816,0.7804,0.5105,0.0129
+U-Net,umbral F1 de validación,0.8349,0.4226,0.9818,0.3041,0.4664,0.3746,0.6179,0.5474,0.0129
+YOLO11-seg (fine-tune),umbral F1 de validación,0.1038,0.4274,0.9574,0.2974,0.4584,0.3363,0.7198,0.5124,0.0129

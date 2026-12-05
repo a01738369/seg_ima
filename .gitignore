@@ -64,3 +64,6 @@ Thumbs.db
 *.gz
 *.tmp
 *.bak
+
+# ---------- Salidas pesadas de evaluación (regenerables con scripts/evaluate_test.py) ----------
+reports/test_eval/_scores_*.npz
